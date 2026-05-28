@@ -2,8 +2,8 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import anthropic
+import numpy as np
 
-# ── Sample pension data ──────────────────────────────────────────
 data = {
     "Plan": ["Plan A", "Plan B", "Plan C", "Plan D"],
     "Assets ($M)": [120, 85, 200, 60],
@@ -15,19 +15,26 @@ data = {
 df = pd.DataFrame(data)
 df["Surplus_Deficit ($M)"] = df["Assets ($M)"] - df["Liabilities ($M)"]
 
-# ── Page config ───────────────────────────────────────────────────
-st.set_page_config(page_title="Pension AI Dashboard", layout="wide")
-st.title("🏦 Global Pension Fund Dashboard")
-st.caption("Actuarial Analytics + AI Assistant — Aon Apprenticeship Project")
+def risk_score(ratio):
+    if ratio < 0.75:
+        return "High Risk"
+    elif ratio < 0.90:
+        return "Medium Risk"
+    else:
+        return "Low Risk"
 
-# ── KPI cards ────────────────────────────────────────────────────
+df["Risk Level"] = df["Funded_Ratio"].apply(risk_score)
+
+st.set_page_config(page_title="Pension AI Dashboard", layout="wide")
+st.title("Global Pension Fund Dashboard")
+st.caption("Actuarial Analytics + AI Assistant - Aon Apprenticeship Project")
+
 col1, col2, col3 = st.columns(3)
 col1.metric("Total Assets", f"${df['Assets ($M)'].sum()}M")
 col2.metric("Total Liabilities", f"${df['Liabilities ($M)'].sum()}M")
 avg_funded = df["Funded_Ratio"].mean()
 col3.metric("Avg Funded Ratio", f"{avg_funded:.0%}")
 
-# ── Charts ───────────────────────────────────────────────────────
 st.subheader("Funded Status by Plan")
 fig = px.bar(df, x="Plan", y="Funded_Ratio",
              color="Funded_Ratio",
@@ -48,13 +55,32 @@ with col_b:
                   title="Members by Country")
     st.plotly_chart(fig3, use_container_width=True)
 
-# ── Data table ───────────────────────────────────────────────────
 st.subheader("Plan Details")
 st.dataframe(df.style.background_gradient(
     subset=["Funded_Ratio"], cmap="RdYlGn"), use_container_width=True)
 
-# ── AI Assistant ─────────────────────────────────────────────────
-st.subheader("🤖 AI Actuarial Assistant")
+st.subheader("Funded Status Forecast - 5 Year Projection")
+forecast_data = []
+for _, row in df.iterrows():
+    for year in range(2025, 2031):
+        trend = 0.02 if row["Funded_Ratio"] < 1.0 else -0.01
+        noise = np.random.uniform(-0.01, 0.01)
+        projected = row["Funded_Ratio"] + (year - 2025) * (trend + noise)
+        forecast_data.append({
+            "Plan": row["Plan"],
+            "Year": year,
+            "Projected Funded Ratio": round(projected, 3)
+        })
+
+forecast_df = pd.DataFrame(forecast_data)
+fig4 = px.line(forecast_df, x="Year", y="Projected Funded Ratio",
+               color="Plan", markers=True,
+               title="5-Year Funded Ratio Forecast by Plan")
+fig4.add_hline(y=1.0, line_dash="dash", line_color="blue",
+               annotation_text="100% Funded Target")
+st.plotly_chart(fig4, use_container_width=True)
+
+st.subheader("AI Actuarial Assistant")
 st.caption("Ask anything about this pension data")
 
 api_key = st.text_input("Anthropic API Key", type="password",
@@ -66,7 +92,7 @@ if "messages" not in st.session_state:
 for msg in st.session_state.messages:
     st.chat_message(msg["role"]).write(msg["content"])
 
-question = st.chat_input("e.g. Which plans are underfunded? What's the deficit?")
+question = st.chat_input("e.g. Which plans are underfunded? What is the deficit?")
 
 if question and api_key:
     st.session_state.messages.append({"role": "user", "content": question})
