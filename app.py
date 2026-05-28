@@ -80,6 +80,69 @@ fig4.add_hline(y=1.0, line_dash="dash", line_color="blue",
                annotation_text="100% Funded Target")
 st.plotly_chart(fig4, use_container_width=True)
 
+st.subheader("Contribution Rate Calculator")
+st.caption("How much does each plan need to contribute to reach 100% funded?")
+
+years_to_recover = st.slider("Years to reach full funding", 1, 20, 10)
+
+contrib_data = []
+for _, row in df.iterrows():
+    if row["Funded_Ratio"] < 1.0:
+        deficit = row["Liabilities ($M)"] - row["Assets ($M)"]
+        annual_contrib = deficit / years_to_recover
+        per_member = (annual_contrib * 1000000) / row["Members"]
+        contrib_data.append({
+            "Plan": row["Plan"],
+            "Country": row["Country"],
+            "Deficit ($M)": round(deficit, 1),
+            "Annual Contribution Needed ($M)": round(annual_contrib, 2),
+            "Per Member Per Year ($)": round(per_member, 0),
+            "Risk Level": row["Risk Level"]
+        })
+
+if contrib_data:
+    contrib_df = pd.DataFrame(contrib_data)
+    st.dataframe(contrib_df, use_container_width=True)
+    fig5 = px.bar(contrib_df, x="Plan",
+                  y="Annual Contribution Needed ($M)",
+                  color="Deficit ($M)",
+                  color_continuous_scale=["yellow","red"],
+                  title=f"Annual Contributions Needed to Fully Fund in {years_to_recover} Years")
+    st.plotly_chart(fig5, use_container_width=True)
+else:
+    st.success("All plans are fully funded! No additional contributions needed.")
+
+st.subheader("What-If Scenario Analysis")
+st.caption("How do investment returns affect funded status?")
+
+col_s1, col_s2 = st.columns(2)
+with col_s1:
+    return_rate = st.slider("Annual Investment Return (%)", -10, 20, 5)
+with col_s2:
+    years_ahead = st.slider("Years to Project", 1, 10, 5)
+
+scenario_data = []
+for _, row in df.iterrows():
+    assets = row["Assets ($M)"]
+    liabilities = row["Liabilities ($M)"]
+    for year in range(0, years_ahead + 1):
+        projected_assets = assets * ((1 + return_rate/100) ** year)
+        projected_ratio = projected_assets / liabilities
+        scenario_data.append({
+            "Plan": row["Plan"],
+            "Year": 2025 + year,
+            "Projected Assets ($M)": round(projected_assets, 1),
+            "Funded Ratio": round(projected_ratio, 3)
+        })
+
+scenario_df = pd.DataFrame(scenario_data)
+fig6 = px.line(scenario_df, x="Year", y="Funded Ratio",
+               color="Plan", markers=True,
+               title=f"Funded Ratio if Assets Grow at {return_rate}% Per Year")
+fig6.add_hline(y=1.0, line_dash="dash", line_color="green",
+               annotation_text="100% Funded Target")
+st.plotly_chart(fig6, use_container_width=True)
+
 st.subheader("AI Actuarial Assistant")
 st.caption("Ask anything about this pension data")
 
@@ -116,35 +179,3 @@ Use actuarial terminology where appropriate."""
     answer = response.content[0].text
     st.session_state.messages.append({"role": "assistant", "content": answer})
     st.chat_message("assistant").write(answer)
-    st.subheader("Contribution Rate Calculator")
-st.caption("How much does each plan need to contribute to reach 100% funded?")
-
-years_to_recover = st.slider("Years to reach full funding", 1, 20, 10)
-
-contrib_data = []
-for _, row in df.iterrows():
-    if row["Funded_Ratio"] < 1.0:
-        deficit = row["Liabilities ($M)"] - row["Assets ($M)"]
-        annual_contrib = deficit / years_to_recover
-        per_member = (annual_contrib * 1000000) / row["Members"]
-        contrib_data.append({
-            "Plan": row["Plan"],
-            "Country": row["Country"],
-            "Deficit ($M)": round(deficit, 1),
-            "Annual Contribution Needed ($M)": round(annual_contrib, 2),
-            "Per Member Per Year ($)": round(per_member, 0),
-            "Risk Level": row["Risk Level"]
-        })
-
-if contrib_data:
-    contrib_df = pd.DataFrame(contrib_data)
-    st.dataframe(contrib_df, use_container_width=True)
-
-    fig5 = px.bar(contrib_df, x="Plan",
-                  y="Annual Contribution Needed ($M)",
-                  color="Deficit ($M)",
-                  color_continuous_scale=["yellow","red"],
-                  title=f"Annual Contributions Needed to Fully Fund in {years_to_recover} Years")
-    st.plotly_chart(fig5, use_container_width=True)
-else:
-    st.success("All plans are fully funded! No additional contributions needed.")
