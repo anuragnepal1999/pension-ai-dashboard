@@ -116,3 +116,35 @@ Use actuarial terminology where appropriate."""
     answer = response.content[0].text
     st.session_state.messages.append({"role": "assistant", "content": answer})
     st.chat_message("assistant").write(answer)
+    st.subheader("Contribution Rate Calculator")
+st.caption("How much does each plan need to contribute to reach 100% funded?")
+
+years_to_recover = st.slider("Years to reach full funding", 1, 20, 10)
+
+contrib_data = []
+for _, row in df.iterrows():
+    if row["Funded_Ratio"] < 1.0:
+        deficit = row["Liabilities ($M)"] - row["Assets ($M)"]
+        annual_contrib = deficit / years_to_recover
+        per_member = (annual_contrib * 1000000) / row["Members"]
+        contrib_data.append({
+            "Plan": row["Plan"],
+            "Country": row["Country"],
+            "Deficit ($M)": round(deficit, 1),
+            "Annual Contribution Needed ($M)": round(annual_contrib, 2),
+            "Per Member Per Year ($)": round(per_member, 0),
+            "Risk Level": row["Risk Level"]
+        })
+
+if contrib_data:
+    contrib_df = pd.DataFrame(contrib_data)
+    st.dataframe(contrib_df, use_container_width=True)
+
+    fig5 = px.bar(contrib_df, x="Plan",
+                  y="Annual Contribution Needed ($M)",
+                  color="Deficit ($M)",
+                  color_continuous_scale=["yellow","red"],
+                  title=f"Annual Contributions Needed to Fully Fund in {years_to_recover} Years")
+    st.plotly_chart(fig5, use_container_width=True)
+else:
+    st.success("All plans are fully funded! No additional contributions needed.")
