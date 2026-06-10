@@ -1,6 +1,6 @@
 # Global Pension Fund Dashboard
 
-AI-powered actuarial analytics dashboard built for Aon apprenticeship interview.
+AI-powered actuarial analytics dashboard built for Aon.
 
 ## What it does
 - Tracks funded status of global pension plans across USA, UK, Canada, Germany
